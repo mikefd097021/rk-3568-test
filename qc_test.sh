@@ -2,7 +2,7 @@
 
 # RK-3568 QC Interactive Test Script
 # Author: Auto-generated QC Test Script
-# Version: 3.0
+# Version: 5.1
 
 # Color definitions
 RED='\033[0;31m'
@@ -824,10 +824,58 @@ sync_ntp_time() {
     read -r
 }
 
+# 詢問是否寫入出廠 OK 旗標 (初始旗標)
+# 必須回答 Y 或 N，無法略過；RMA (返修) 機不應寫入
+# 回傳 0 = 要寫入，1 = 不寫入
+confirm_factory_ok_flag() {
+    local response
+
+    echo
+    echo -e "${RED}╔══════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${RED}║${NC}  ${RED}⚠️  寫入出廠 OK 旗標（初始旗標）— 寫入前請確認  ⚠️${NC}"
+    echo -e "${RED}╠══════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${RED}║${NC}  ${YELLOW}只有「新生產的機器」需要寫入初始旗標。${NC}"
+    echo -e "${RED}║${NC}  ${YELLOW}若這台是 RMA（返修）機，請選 n，不要寫入初始旗標。${NC}"
+    echo -e "${RED}║${NC}  ${YELLOW}RMA 機寫入會蓋掉原有的旗標資料。${NC}"
+    echo -e "${RED}║${NC}  ${WHITE}本項目無法略過，必須回答 y 或 n。${NC}"
+    echo -e "${RED}╚══════════════════════════════════════════════════════════════╝${NC}"
+    echo
+
+    while true; do
+        echo -ne "${YELLOW}是否要寫入初始旗標？ (y/n): ${NC}"
+        if ! read -n 1 -s response; then
+            echo
+            echo -e "${RED}✗ 讀不到輸入，為安全起見不寫入初始旗標。${NC}"
+            return 1
+        fi
+        case "$response" in
+            [Yy])
+                echo -e "${GREEN}y${NC}"
+                return 0
+                ;;
+            [Nn])
+                echo -e "${RED}n${NC}"
+                return 1
+                ;;
+            *)
+                echo
+                echo -e "${RED}  請輸入 y 或 n，此項目無法略過。${NC}"
+                ;;
+        esac
+    done
+}
+
 # 寫入出廠 OK 旗標 (10.7)
-# 執行完整測試 (選項 0 / 98) 結束後，不論測試結果一律在 eMMC 固定位置寫入標籤
+# 執行完整測試 (選項 0 / 98) 結束後，不論測試結果一律詢問是否在 eMMC 固定位置寫入標籤
 write_factory_ok_flag() {
     print_header "寫入出廠 OK 旗標"
+
+    if ! confirm_factory_ok_flag; then
+        echo -e "${YELLOW}⊘ 依操作者選擇，不寫入初始旗標。${NC}"
+        log_message "FACTORY_OK_FLAG: SKIP - not confirmed by operator"
+        echo
+        return 0
+    fi
 
     local part_dev="/dev/mmcblk0p9"
     local disk_dev="/dev/mmcblk0"
@@ -879,7 +927,7 @@ main() {
 
         echo -e "${PURPLE}╔══════════════════════════════════════╗${NC}"
         echo -e "${PURPLE}║       RK-3568 QC Test System         ║${NC}"
-        echo -e "${PURPLE}║            Version 4.1               ║${NC}"
+        echo -e "${PURPLE}║            Version 5.1               ║${NC}"
         echo -e "${PURPLE}║      Image Version: $IMAGE_VER      ║${NC}"
         echo -e "${PURPLE}╚══════════════════════════════════════╝${NC}"
         echo
