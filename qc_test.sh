@@ -824,11 +824,51 @@ sync_ntp_time() {
     read -r
 }
 
+# 寫入出廠 OK 旗標 (10.7)
+# 執行完整測試 (選項 98) 結束後，不論測試結果一律在 eMMC 固定位置寫入標籤
+write_factory_ok_flag() {
+    print_header "寫入出廠 OK 旗標"
+
+    local part_dev="/dev/mmcblk0p9"
+    local disk_dev="/dev/mmcblk0"
+
+    if [ ! -b "$part_dev" ] || [ ! -b "$disk_dev" ]; then
+        echo -e "${RED}✗ 找不到 eMMC 裝置 ($part_dev / $disk_dev)，無法寫入出廠旗標${NC}"
+        log_message "FACTORY_OK_FLAG: FAIL - device not found"
+        return 1
+    fi
+
+    # 1) 清除旗標區塊
+    if dd if=/dev/zero of="$part_dev" bs=4096 seek=512 count=1 conv=notrunc,fsync status=none; then
+        echo -e "${GREEN}✓ 已清除 $part_dev 旗標區塊 (offset $((512 * 4096)))${NC}"
+    else
+        echo -e "${RED}✗ 清除 $part_dev 旗標區塊失敗${NC}"
+        log_message "FACTORY_OK_FLAG: FAIL - clear block failed"
+        return 1
+    fi
+
+    # 2) 寫入旗標字串
+    local tag_date=$(date +%Y%m%d)
+    if printf 'FDT_OK3568_SW_OK_%s' "$tag_date" | dd of="$disk_dev" 2>/dev/null; then
+        sync
+        echo -e "${GREEN}✓ 已寫入出廠旗標: FDT_OK3568_SW_OK_${tag_date}${NC}"
+        log_message "FACTORY_OK_FLAG: OK - FDT_OK3568_SW_OK_${tag_date}"
+    else
+        echo -e "${RED}✗ 寫入出廠旗標失敗${NC}"
+        log_message "FACTORY_OK_FLAG: FAIL - write tag failed"
+        return 1
+    fi
+
+    echo
+}
+
 # Main execution
 main() {
     local ntp_performed=false
+    local full_test=false
     while true; do
         reset_results
+        full_test=false
         clear
 
         if [ "$ntp_performed" = false ]; then
@@ -917,6 +957,7 @@ main() {
 
                 # 執行第 14 項休眠測試
                 test_suspend_resume
+                full_test=true
                 ;;
             1) test_eth0 ;;
             2) test_eth1 ;;
@@ -984,6 +1025,11 @@ main() {
                     echo -e "  ${YELLOW}- ${test_id_map[$key]}${NC}"
                 fi
             done
+        fi
+
+        # 執行完整測試 (選項 98) 後，不論測試結果一律寫入出廠 OK 旗標
+        if [ "$full_test" = true ]; then
+            write_factory_ok_flag
         fi
 
         echo
