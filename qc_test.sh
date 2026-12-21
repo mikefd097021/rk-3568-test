@@ -825,7 +825,7 @@ sync_ntp_time() {
 }
 
 # 寫入出廠 OK 旗標 (10.7)
-# 執行完整測試 (選項 98) 結束後，不論測試結果一律在 eMMC 固定位置寫入標籤
+# 執行完整測試 (選項 0 / 98) 結束後，不論測試結果一律在 eMMC 固定位置寫入標籤
 write_factory_ok_flag() {
     print_header "寫入出廠 OK 旗標"
 
@@ -922,6 +922,7 @@ main() {
                 test_i2c
                 test_time
                 test_keys
+                full_test=true
                 ;;
             98)
                 # 執行前 13 項測試
@@ -1027,7 +1028,7 @@ main() {
             done
         fi
 
-        # 執行完整測試 (選項 98) 後，不論測試結果一律寫入出廠 OK 旗標
+        # 執行完整測試 (選項 0 / 98) 後，不論測試結果一律寫入出廠 OK 旗標
         if [ "$full_test" = true ]; then
             write_factory_ok_flag
         fi
