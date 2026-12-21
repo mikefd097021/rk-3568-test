@@ -2,7 +2,7 @@
 
 # RK-3568 QC Interactive Test Script
 # Author: Auto-generated QC Test Script
-# Version: 5.1
+# Version: 5.2
 
 # Color definitions
 RED='\033[0;31m'
@@ -878,10 +878,9 @@ write_factory_ok_flag() {
     fi
 
     local part_dev="/dev/mmcblk0p9"
-    local disk_dev="/dev/mmcblk0"
 
-    if [ ! -b "$part_dev" ] || [ ! -b "$disk_dev" ]; then
-        echo -e "${RED}✗ 找不到 eMMC 裝置 ($part_dev / $disk_dev)，無法寫入出廠旗標${NC}"
+    if [ ! -b "$part_dev" ]; then
+        echo -e "${RED}✗ 找不到 eMMC 裝置 ($part_dev)，無法寫入出廠旗標${NC}"
         log_message "FACTORY_OK_FLAG: FAIL - device not found"
         return 1
     fi
@@ -897,13 +896,31 @@ write_factory_ok_flag() {
 
     # 2) 寫入旗標字串
     local tag_date=$(date +%Y%m%d)
-    if printf 'FDT_OK3568_SW_OK_%s' "$tag_date" | dd of="$disk_dev" 2>/dev/null; then
-        sync
-        echo -e "${GREEN}✓ 已寫入出廠旗標: FDT_OK3568_SW_OK_${tag_date}${NC}"
-        log_message "FACTORY_OK_FLAG: OK - FDT_OK3568_SW_OK_${tag_date}"
+    local tag="FDT_OK3568_SW_OK_${tag_date}"
+    if printf 'FDT_OK3568_SW_OK_%s' "$tag_date" | dd of="$part_dev" bs=4096 seek=512 conv=notrunc,fsync status=none; then
+        echo -e "${GREEN}✓ 已寫入出廠旗標: $tag${NC}"
     else
         echo -e "${RED}✗ 寫入出廠旗標失敗${NC}"
         log_message "FACTORY_OK_FLAG: FAIL - write tag failed"
+        return 1
+    fi
+
+    # 3) 讀回驗證 (繞過快取直接讀媒體)
+    #    用 od 轉成十六進位字串再比對，避免 NUL 位元組造成 shell 警告
+    local expected_hex readback_hex
+    expected_hex=$(printf '%s' "$tag" | od -An -v -tx1 | tr -d ' \n')
+    readback_hex=$(dd if="$part_dev" bs=4096 skip=512 count=1 iflag=direct status=none 2>/dev/null | head -c ${#tag} | od -An -v -tx1 | tr -d ' \n')
+    if [ "$readback_hex" = "$expected_hex" ]; then
+        echo -e "${GREEN}✓ 讀回驗證通過: $tag${NC}"
+        log_message "FACTORY_OK_FLAG: OK - $tag"
+    else
+        echo -e "${RED}✗ 讀回驗證失敗！預期 [$tag]，實際讀到的前 64 個位元組：${NC}"
+        if command -v hexdump >/dev/null 2>&1; then
+            dd if="$part_dev" bs=4096 skip=512 count=1 iflag=direct status=none 2>/dev/null | head -c 64 | hexdump -C
+        else
+            dd if="$part_dev" bs=4096 skip=512 count=1 iflag=direct status=none 2>/dev/null | head -c 64 | od -Ax -tx1
+        fi
+        log_message "FACTORY_OK_FLAG: FAIL - verify mismatch"
         return 1
     fi
 
@@ -927,7 +944,7 @@ main() {
 
         echo -e "${PURPLE}╔══════════════════════════════════════╗${NC}"
         echo -e "${PURPLE}║       RK-3568 QC Test System         ║${NC}"
-        echo -e "${PURPLE}║            Version 5.1               ║${NC}"
+        echo -e "${PURPLE}║            Version 5.2               ║${NC}"
         echo -e "${PURPLE}║      Image Version: $IMAGE_VER      ║${NC}"
         echo -e "${PURPLE}╚══════════════════════════════════════╝${NC}"
         echo

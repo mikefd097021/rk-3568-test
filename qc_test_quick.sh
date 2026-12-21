@@ -254,7 +254,7 @@ main() {
     clear
     echo -e "${PURPLE}╔══════════════════════════════════════╗${NC}"
     echo -e "${PURPLE}║      RK-3568 QC 快速測試系統        ║${NC}"
-    echo -e "${PURPLE}║            版本 1.0                  ║${NC}"
+    echo -e "${PURPLE}║            版本 5.2                  ║${NC}"
     echo -e "${PURPLE}╚══════════════════════════════════════╝${NC}"
     echo
     echo -e "${CYAN}快速測試模式 - 減少測試時間${NC}"
